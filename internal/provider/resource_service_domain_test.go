@@ -70,6 +70,46 @@ func TestAccServiceDomainResourceDefault(t *testing.T) {
 	})
 }
 
+func TestAccServiceDomainResourceWithTargetPort(t *testing.T) {
+	resource.Test(t, resource.TestCase{
+		PreCheck:                 func() { testAccPreCheck(t) },
+		ProtoV6ProviderFactories: testAccProtoV6ProviderFactories,
+		Steps: []resource.TestStep{
+			// Create and Read testing with target_port
+			{
+				Config: testAccServiceDomainResourceConfigWithTargetPort("terraform-port-tester", 8080),
+				Check: resource.ComposeAggregateTestCheckFunc(
+					resource.TestMatchResourceAttr("railway_service_domain.test", "id", uuidRegex()),
+					resource.TestCheckResourceAttr("railway_service_domain.test", "subdomain", "terraform-port-tester"),
+					resource.TestCheckResourceAttr("railway_service_domain.test", "environment_id", "d0519b29-5d12-4857-a5dd-76fa7418336c"),
+					resource.TestCheckResourceAttr("railway_service_domain.test", "service_id", "39da7e07-fa3a-42fd-b695-d229319f2993"),
+					resource.TestCheckResourceAttr("railway_service_domain.test", "target_port", "8080"),
+				),
+			},
+			// Update target_port
+			{
+				Config: testAccServiceDomainResourceConfigWithTargetPort("terraform-port-tester", 3000),
+				Check: resource.ComposeAggregateTestCheckFunc(
+					resource.TestMatchResourceAttr("railway_service_domain.test", "id", uuidRegex()),
+					resource.TestCheckResourceAttr("railway_service_domain.test", "target_port", "3000"),
+				),
+			},
+			// Delete testing automatically occurs in TestCase
+		},
+	})
+}
+
+func testAccServiceDomainResourceConfigWithTargetPort(name string, port int) string {
+	return fmt.Sprintf(`
+resource "railway_service_domain" "test" {
+  subdomain = "%s"
+  environment_id = "d0519b29-5d12-4857-a5dd-76fa7418336c"
+  service_id = "39da7e07-fa3a-42fd-b695-d229319f2993"
+  target_port = %d
+}
+`, name, port)
+}
+
 func testAccServiceDomainResourceConfigDefault(name string) string {
 	return fmt.Sprintf(`
 resource "railway_service_domain" "test" {

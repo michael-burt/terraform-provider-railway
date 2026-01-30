@@ -4,6 +4,7 @@ fragment ServiceDomain on ServiceDomain {
   suffix
   environmentId
   serviceId
+  targetPort
 }
 
 query listServiceDomains(
