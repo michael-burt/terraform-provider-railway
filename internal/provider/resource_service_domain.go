@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	"github.com/Khan/genqlient/graphql"
+	"github.com/hashicorp/terraform-plugin-framework-validators/int64validator"
 	"github.com/hashicorp/terraform-plugin-framework-validators/stringvalidator"
 	"github.com/hashicorp/terraform-plugin-framework/path"
 	"github.com/hashicorp/terraform-plugin-framework/resource"
@@ -36,6 +37,7 @@ type ServiceDomainResourceModel struct {
 	ProjectId     types.String `tfsdk:"project_id"`
 	Suffix        types.String `tfsdk:"suffix"`
 	Domain        types.String `tfsdk:"domain"`
+	TargetPort    types.Int64  `tfsdk:"target_port"`
 }
 
 func (r *ServiceDomainResource) Metadata(ctx context.Context, req resource.MetadataRequest, resp *resource.MetadataResponse) {
@@ -89,6 +91,15 @@ func (r *ServiceDomainResource) Schema(ctx context.Context, req resource.SchemaR
 				MarkdownDescription: "Full domain of the service domain.",
 				Computed:            true,
 			},
+			"target_port": schema.Int64Attribute{
+				MarkdownDescription: "The port to forward traffic to on the service.",
+				Optional:            true,
+				Computed:            true,
+				Validators: []validator.Int64{
+					int64validator.AtLeast(1),
+					int64validator.AtMost(65535),
+				},
+			},
 		},
 	}
 }
@@ -127,6 +138,11 @@ func (r *ServiceDomainResource) Create(ctx context.Context, req resource.CreateR
 		EnvironmentId: data.EnvironmentId.ValueString(),
 	}
 
+	if !data.TargetPort.IsNull() && !data.TargetPort.IsUnknown() {
+		port := int(data.TargetPort.ValueInt64())
+		input.TargetPort = &port
+	}
+
 	response, err := createServiceDomain(ctx, *r.client, input)
 
 	if err != nil {
@@ -144,6 +160,10 @@ func (r *ServiceDomainResource) Create(ctx context.Context, req resource.CreateR
 		Domain:          domainName,
 		ServiceId:       data.ServiceId.ValueString(),
 		EnvironmentId:   data.EnvironmentId.ValueString(),
+	}
+
+	if !data.TargetPort.IsNull() && !data.TargetPort.IsUnknown() {
+		updateInput.TargetPort = int(data.TargetPort.ValueInt64())
 	}
 
 	updateResponse, err := updateServiceDomain(ctx, *r.client, updateInput)
@@ -219,6 +239,10 @@ func (r *ServiceDomainResource) Update(ctx context.Context, req resource.UpdateR
 		Domain:          domainName,
 		ServiceId:       data.ServiceId.ValueString(),
 		EnvironmentId:   data.EnvironmentId.ValueString(),
+	}
+
+	if !data.TargetPort.IsNull() && !data.TargetPort.IsUnknown() {
+		updateInput.TargetPort = int(data.TargetPort.ValueInt64())
 	}
 
 	response, err := updateServiceDomain(ctx, *r.client, updateInput)
@@ -328,6 +352,12 @@ func getAndBuildServiceDomain(ctx context.Context, client graphql.Client, projec
 
 	data.Subdomain = types.StringValue(serviceDomain.Domain[:len(serviceDomain.Domain)-len(serviceDomain.Suffix)-1])
 	data.ProjectId = types.StringValue(projectId)
+
+	if serviceDomain.TargetPort > 0 {
+		data.TargetPort = types.Int64Value(int64(serviceDomain.TargetPort))
+	} else {
+		data.TargetPort = types.Int64Null()
+	}
 
 	return nil
 }
